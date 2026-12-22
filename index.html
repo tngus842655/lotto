@@ -44,6 +44,7 @@
     body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     input { -webkit-user-select: text; user-select: text; }
   }
+  [hidden] { display: none !important; }
   body {
     margin: 0;
     background: var(--page);
@@ -103,7 +104,7 @@
   }
   .stepper button:disabled { color: #aab2bd; cursor: default; }
   .stepper output { min-width: 72px; text-align: center; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
   .modes label { position: relative; }
   .modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .modes span {
@@ -113,6 +114,19 @@
   .modes input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
   .modes input:focus-visible + span { outline: 3px solid #2f6fd0; outline-offset: 2px; }
   #mode-help { margin-top: 8px; }
+  .saju { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; align-items: center; margin-top: 12px; }
+  .saju label { font-weight: 700; }
+  .saju .fields { display: flex; gap: 8px; min-width: 0; }
+  .saju input, .saju select { height: 44px; min-width: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--slip); color: inherit; font: inherit; }
+  .saju input { flex: 1; width: 100%; font-variant-numeric: tabular-nums; }
+  .saju input::placeholder { color: #7a8492; }
+  .saju input[aria-invalid="true"] { border-color: var(--print); }
+  .saju > select { width: 100%; }
+  .saju select {
+    appearance: none; padding-right: 32px;
+    background: var(--slip) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235b6675' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;
+  }
+  .saju > p { grid-column: 1 / -1; margin: 0; }
   #draw {
     min-height: 54px; border: 0; border-radius: 8px; background: var(--print); color: #fff;
     font-size: 18px; font-weight: 700;
@@ -123,6 +137,11 @@
   .slip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
   .slip-head strong { font-variant-numeric: tabular-nums; }
   #copy { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 15px; }
+  .saju-result { padding: 14px 16px 16px; border-top: 1px solid var(--print-soft); }
+  .elements { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; padding: 0; list-style: none; text-align: center; }
+  .elements li { padding: 6px 0; border: 1px solid var(--line); border-radius: 8px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .elements b { display: block; font-size: 18px; }
+  .elements .lack { border-color: var(--print); background: #fbeef0; color: var(--print); }
   .games { list-style: none; margin: 0; padding: 0; }
   .games li {
     display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; align-items: center;
@@ -164,7 +183,7 @@
     <img src="hero.webp" alt="" width="720" height="420">
   </header>
 
-  <form id="form" class="controls">
+  <form id="form" class="controls" autocomplete="off">
     <div class="count-row">
       <div class="label" id="count-label">추천 개수</div>
       <div class="stepper" role="group" aria-labelledby="count-label">
@@ -179,8 +198,25 @@
         <label><input type="radio" name="mode" value="random" checked><span>완전 무작위</span></label>
         <label><input type="radio" name="mode" value="frequent"><span>많이 나온 번호</span></label>
         <label><input type="radio" name="mode" value="overdue"><span>오래 안 나온 번호</span></label>
+        <label><input type="radio" name="mode" value="saju"><span>사주로 추천</span></label>
       </div>
       <p id="mode-help" class="muted"></p>
+      <!-- 입력값이 주소에 붙지 않도록 name을 주지 않는다. -->
+      <div id="saju-fields" class="saju" hidden>
+        <label for="birth">생년월일</label>
+        <div class="fields">
+          <input id="birth" inputmode="numeric" maxlength="12" placeholder="예: 19850715" aria-describedby="birth-error">
+          <select id="calendar" aria-label="양력 음력 선택">
+            <option value="solar">양력</option>
+            <option value="lunar">음력</option>
+            <option value="leap">윤달</option>
+          </select>
+        </div>
+        <label for="birth-hour">태어난 시간</label>
+        <select id="birth-hour"><option value="">모름</option></select>
+        <p id="birth-error" class="error" role="alert"></p>
+        <p class="muted">입력한 정보는 이 기기에서 계산할 때만 쓰고, 저장하거나 보내지 않습니다.</p>
+      </div>
     </fieldset>
     <button id="draw">번호 추천받기</button>
   </form>
@@ -189,6 +225,11 @@
     <div class="slip-head">
       <strong id="slip-title"></strong>
       <button type="button" id="copy">번호 복사</button>
+    </div>
+    <div id="saju-result" class="saju-result" hidden>
+      <strong id="saju-pillars"></strong>
+      <ul id="saju-elements" class="elements"></ul>
+      <p id="saju-why" class="muted"></p>
     </div>
     <ol id="games" class="games"></ol>
     <button type="button" id="toggle-record" class="toggle" aria-controls="games" aria-expanded="false">지난 회차 성적 보기</button>
@@ -237,6 +278,7 @@
 </main>
 
 <script src="lotto-data.js"></script>
+<script src="saju.js"></script>
 <script>
 const DRAWS = window.LOTTO_DRAWS ?? [];
 const $ = (id) => document.getElementById(id);
@@ -245,6 +287,7 @@ const MODES = {
   random: { help: "45개 번호를 모두 같은 확률로 뽑습니다.", value: () => 0 },
   frequent: { help: "지금까지 많이 나온 번호일수록 잘 뽑힙니다. 가장 적게 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => s.count },
   overdue: { help: "오랫동안 안 나온 번호일수록 잘 뽑힙니다. 가장 최근에 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => -s.last },
+  saju: { help: "태어난 날로 사주를 계산해, 부족한 오행에 맞는 번호가 잘 뽑힙니다. 재미로 봐 주세요.", value: (s) => Number(saju.lacking.includes(SAJU.elementOf(s.number))) },
 };
 
 const latestRound = DRAWS.length;
@@ -252,6 +295,7 @@ const stats = buildStats(DRAWS);
 const pastWinners = new Set(DRAWS.map(([, , numbers]) => numbers.join()));
 let count = 5;
 let games = [];
+let saju = null;
 let sort = { key: "count", dir: -1 };
 let shownRound = latestRound;
 
@@ -271,6 +315,18 @@ function randomFraction() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
 
+// 같은 글자를 넣으면 항상 같은 순서로 0 이상 1 미만의 수를 내놓는다.
+function seededFraction(text) {
+  let seed = 2166136261;
+  for (const c of text) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
 // 방식별 값이 가장 작은 번호는 1, 가장 큰 번호는 3의 가중치를 받는다.
 function weightsFor(mode) {
   const values = stats.map(MODES[mode].value);
@@ -279,11 +335,11 @@ function weightsFor(mode) {
   return values.map((v) => (range === 0 ? 1 : 1 + (2 * (v - min)) / range));
 }
 
-function pickSix(baseWeights) {
+function pickSix(baseWeights, fraction) {
   const weights = [...baseWeights];
   const picked = [];
   while (picked.length < 6) {
-    let target = randomFraction() * weights.reduce((a, b) => a + b, 0);
+    let target = fraction() * weights.reduce((a, b) => a + b, 0);
     const index = weights.findIndex((w) => w > 0 && (target -= w) < 0);
     if (index === -1) continue;
     picked.push(index + 1);
@@ -293,11 +349,11 @@ function pickSix(baseWeights) {
 }
 
 // 과거 1등 조합과, 이번에 이미 추천한 조합은 제외한다.
-function recommend(howMany, mode) {
+function recommend(howMany, mode, fraction = randomFraction) {
   const weights = weightsFor(mode);
   const result = new Map();
   while (result.size < howMany) {
-    const numbers = pickSix(weights);
+    const numbers = pickSix(weights, fraction);
     const key = numbers.join();
     if (!pastWinners.has(key)) result.set(key, numbers);
   }
@@ -371,8 +427,52 @@ function renderCount() {
 const selectedMode = () => new FormData($("form")).get("mode");
 const letterOf = (i) => "ABCDE"[i % 5];
 
+// 입력한 생년월일을 { days, hour }로 바꾼다. 잘못됐으면 { error }
+function readBirth() {
+  const text = $("birth").value.trim();
+  const [, y, m, d] = (text.match(/^(\d{4})(\d{2})(\d{2})$/) ?? text.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/) ?? []).map(Number);
+  if (!y) return { error: "생년월일을 8자리 숫자로 입력해 주세요. 예: 19850715" };
+  const calendar = $("calendar").value;
+  const days = calendar === "solar" ? SAJU.solarToDays(y, m, d) : SAJU.lunarToDays(y, m, d, calendar === "leap");
+  if (y < SAJU.FIRST_YEAR || y > new Date().getFullYear()) return { error: `${SAJU.FIRST_YEAR}년부터 올해까지 입력할 수 있습니다.` };
+  if (days === null) {
+    return { error: `${calendar === "solar" ? "양력" : "음력"} ${y}년 ${calendar === "leap" ? "윤" : ""}${m}월 ${d}일은 없는 날짜입니다.` };
+  }
+  if (days * 864e5 > Date.now()) return { error: "오늘보다 뒤의 날짜입니다." };
+  return { days, hour: $("birth-hour").value === "" ? null : Number($("birth-hour").value) };
+}
+
+function showBirthError(message) {
+  $("birth-error").textContent = message;
+  $("birth").setAttribute("aria-invalid", message !== "");
+}
+
+function renderSaju() {
+  const names = saju.lacking.map((i) => SAJU.ELEMENTS[i]).join(", ");
+  const digits = [...Array(10).keys()].filter((n) => saju.lacking.includes(SAJU.elementOf(n))).join(", ");
+  $("saju-pillars").textContent = saju.pillars.map((p, i) => p + "년월일시"[i]).join(" ");
+  $("saju-elements").innerHTML = SAJU.ELEMENTS.map((name, i) =>
+    `<li${saju.lacking.includes(i) ? ' class="lack"' : ""}><span>${name}</span><b>${saju.counts[i]}</b></li>`).join("");
+  $("saju-why").textContent = `${names} 기운이 ${saju.counts[saju.lacking[0]] === 0 ? "없어서" : "가장 적어서"} 끝자리가 ${digits}인 번호를 더 잘 뽑았습니다. ` +
+    `${latestRound + 1}회 번호이며, 다음 회차에는 바뀝니다.`;
+}
+
 function renderGames() {
-  games = recommend(count, selectedMode());
+  const mode = selectedMode();
+  let fraction;
+  if (mode === "saju") {
+    const birth = readBirth();
+    showBirthError(birth.error ?? "");
+    if (birth.error) {
+      $("birth").focus();
+      return;
+    }
+    saju = SAJU.analyze(birth.days, birth.hour);
+    fraction = seededFraction(`${birth.days}/${birth.hour}/${latestRound + 1}`); // 같은 사람은 한 회차 동안 같은 번호
+    renderSaju();
+  }
+  $("saju-result").hidden = mode !== "saju";
+  games = recommend(count, mode, fraction);
   $("slip-title").textContent = `${games.length}게임, ${(games.length * 1000).toLocaleString()}원`;
   $("games").innerHTML = games.map((numbers, i) =>
     `<li><span class="letter">${letterOf(i)}</span>` +
@@ -407,6 +507,7 @@ function changeCount(delta) {
 
 function renderModeHelp() {
   $("mode-help").textContent = MODES[selectedMode()].help;
+  $("saju-fields").hidden = selectedMode() !== "saju";
 }
 
 if (DRAWS.length === 0) {
@@ -422,7 +523,18 @@ if (DRAWS.length === 0) {
   $("minus").addEventListener("click", () => changeCount(-1));
   $("plus").addEventListener("click", () => changeCount(1));
   $("form").addEventListener("change", renderModeHelp);
-  $("form").addEventListener("submit", (e) => { e.preventDefault(); renderGames(); });
+  $("birth").addEventListener("input", () => showBirthError(""));
+  $("calendar").addEventListener("change", () => showBirthError(""));
+  $("birth-hour").insertAdjacentHTML("beforeend", SAJU.HOURS.map(([label, hour]) => `<option value="${hour}">${label}</option>`).join(""));
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    renderGames();
+    // 휴대폰에서는 입력칸 때문에 결과가 화면 아래로 밀린다.
+    if (!$("saju-result").hidden && $("birth-error").textContent === "") {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.querySelector(".slip").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+    }
+  });
   $("copy").addEventListener("click", async () => {
     const text = games.map((numbers, i) => `${letterOf(i)}  ${numbers.join(", ")}`).join("\n");
     try {
