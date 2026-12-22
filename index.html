@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>로또 번호 추천 | 번호별 당첨 횟수 통계</title>
-<meta name="description" content="역대 당첨번호로 로또 번호를 무료로 추천합니다. 번호별 당첨 횟수와 마지막 당첨 회차도 볼 수 있습니다.">
+<title>사주 로또 번호 추천 | 번호별 당첨 횟수 통계</title>
+<meta name="description" content="생년월일로 사주를 계산해 로또 번호를 무료로 추천합니다. 번호가 나온 이유와 번호별 당첨 횟수도 볼 수 있습니다.">
 <link rel="canonical" href="https://tngus842655.github.io/lotto/">
-<link rel="icon" type="image/png" sizes="192x192" href="icon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="images/icon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="로또 번호 추천 | 번호별 당첨 횟수 통계">
-<meta property="og:description" content="역대 당첨번호로 로또 번호를 무료로 추천합니다. 번호별 당첨 횟수와 마지막 당첨 회차도 볼 수 있습니다.">
+<meta property="og:title" content="사주 로또 번호 추천 | 번호별 당첨 횟수 통계">
+<meta property="og:description" content="생년월일로 사주를 계산해 로또 번호를 무료로 추천합니다. 번호가 나온 이유와 번호별 당첨 횟수도 볼 수 있습니다.">
 <meta property="og:url" content="https://tngus842655.github.io/lotto/">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image" content="https://tngus842655.github.io/lotto/og.jpg">
+<meta property="og:image" content="https://tngus842655.github.io/lotto/images/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="로또 번호 추천이라는 제목과 로또 공 다섯 개">
+<meta property="og:image:alt" content="사주로 뽑는 로또 번호라는 제목과 오행 한자가 적힌 공 다섯 개">
 <meta name="twitter:card" content="summary_large_image">
 <!-- 구글 애널리틱스: 방문자 수 측정 -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=G-0MJ75X0KJ7"></script>
@@ -62,7 +62,7 @@
   .muted { color: var(--muted); font-size: 14px; }
 
   .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-right: -16px; }
-  .hero img { flex: none; width: min(48vw, 320px); height: auto; }
+  .hero img { min-width: 0; width: min(48vw, 320px); height: auto; }
 
   .balls { display: flex; align-items: center; gap: clamp(4px, 1.4vw, 8px); }
   .ball {
@@ -179,8 +179,8 @@
 <body>
 <main>
   <header class="hero">
-    <h1>로또 번호<br> 추천</h1>
-    <img src="hero.webp" alt="" width="720" height="420">
+    <h1>사주로 뽑는<br> 로또 번호</h1>
+    <img src="images/hero.webp" alt="" width="720" height="420">
   </header>
 
   <form id="form" class="controls" autocomplete="off">
@@ -195,14 +195,14 @@
     <fieldset>
       <legend>추천 방식</legend>
       <div class="modes">
-        <label><input type="radio" name="mode" value="random" checked><span>완전 무작위</span></label>
+        <label><input type="radio" name="mode" value="saju" checked><span>사주로 추천</span></label>
+        <label><input type="radio" name="mode" value="random"><span>완전 무작위</span></label>
         <label><input type="radio" name="mode" value="frequent"><span>많이 나온 번호</span></label>
         <label><input type="radio" name="mode" value="overdue"><span>오래 안 나온 번호</span></label>
-        <label><input type="radio" name="mode" value="saju"><span>사주로 추천</span></label>
       </div>
       <p id="mode-help" class="muted"></p>
       <!-- 입력값이 주소에 붙지 않도록 name을 주지 않는다. -->
-      <div id="saju-fields" class="saju" hidden>
+      <div id="saju-fields" class="saju">
         <label for="birth">생년월일</label>
         <div class="fields">
           <input id="birth" inputmode="numeric" maxlength="12" placeholder="예: 19850715" aria-describedby="birth-error">
@@ -221,7 +221,7 @@
     <button id="draw">번호 추천받기</button>
   </form>
 
-  <section class="slip" aria-label="추천 번호">
+  <section id="slip" class="slip" aria-label="추천 번호" hidden>
     <div class="slip-head">
       <strong id="slip-title"></strong>
       <button type="button" id="copy">번호 복사</button>
@@ -472,6 +472,7 @@ function renderGames() {
     renderSaju();
   }
   $("saju-result").hidden = mode !== "saju";
+  $("slip").hidden = false;
   games = recommend(count, mode, fraction);
   $("slip-title").textContent = `${games.length}게임, ${(games.length * 1000).toLocaleString()}원`;
   $("games").innerHTML = games.map((numbers, i) =>
@@ -532,7 +533,7 @@ if (DRAWS.length === 0) {
     // 휴대폰에서는 입력칸 때문에 결과가 화면 아래로 밀린다.
     if (!$("saju-result").hidden && $("birth-error").textContent === "") {
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      document.querySelector(".slip").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+      $("slip").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
     }
   });
   $("copy").addEventListener("click", async () => {
@@ -568,7 +569,6 @@ if (DRAWS.length === 0) {
   showRound(latestRound);
   renderCount();
   renderModeHelp();
-  renderGames();
   renderStats();
   showAllStats(false);
   $("toggle-stats").hidden = false;

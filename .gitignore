@@ -1,3 +1,4 @@
 _site/
-# 제미나이에서 받은 원본 그림 (사이트에는 hero.webp만 쓴다)
+# 제미나이에서 받은 원본 그림. 사이트에는 줄여서 만든 images 폴더의 그림만 쓴다.
+images/originals/
 Gemini_Generated_Image_*

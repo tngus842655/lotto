@@ -12,8 +12,8 @@ const [year, month, day] = date.split("-").map(Number);
 const winning = `${numbers.join(", ")} + 보너스 ${bonus}`;
 
 const description =
-  `1회부터 ${round}회까지의 당첨번호로 로또 번호를 무료로 추천합니다. ` +
-  `번호별 당첨 횟수와 마지막 당첨 회차도 볼 수 있습니다. 최신 ${round}회 당첨번호: ${winning}`;
+  `생년월일로 사주를 계산해 로또 번호를 무료로 추천합니다. ` +
+  `번호가 나온 이유와 번호별 당첨 횟수도 볼 수 있습니다. 최신 ${round}회 당첨번호: ${winning}`;
 
 const rows = Array.from({ length: 45 }, (_, i) => {
   const n = i + 1;
@@ -44,8 +44,8 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 </urlset>
 `;
 
-await mkdir("_site", { recursive: true });
+await mkdir("_site/images", { recursive: true });
 await writeFile("_site/index.html", html);
 await writeFile("_site/sitemap.xml", sitemap);
-for (const file of ["lotto-data.js", "saju.js", "hero.webp", "og.jpg", "icon.png", "apple-touch-icon.png"]) await copyFile(file, `_site/${file}`);
+for (const file of ["lotto-data.js", "saju.js", "images/hero.webp", "images/og.jpg", "images/icon.png", "images/apple-touch-icon.png"]) await copyFile(file, `_site/${file}`);
 console.log(`_site 생성 완료: ${round}회까지, 수정일 ${lastmod}`);
