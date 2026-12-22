@@ -37,7 +37,13 @@
     --print-soft: #f3d3d9;
     --ball: clamp(32px, 10vw, 44px);
   }
-  * { box-sizing: border-box; }
+  /* 버튼을 빠르게 두 번 눌러도 화면이 확대되지 않게 한다. 두 손가락 확대는 그대로 된다. */
+  * { box-sizing: border-box; touch-action: manipulation; }
+  /* 터치 화면에서 길게 눌러도 글자가 선택되지 않게 한다. 입력칸은 막으면 아이폰에서 글자를 못 넣는다. */
+  @media (pointer: coarse) {
+    body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    input { -webkit-user-select: text; user-select: text; }
+  }
   body {
     margin: 0;
     background: var(--page);
