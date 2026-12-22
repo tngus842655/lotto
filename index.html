@@ -142,7 +142,11 @@
   .elements { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; padding: 0; list-style: none; text-align: center; }
   .elements li { padding: 6px 0; border: 1px solid var(--line); border-radius: 8px; line-height: 1.3; font-variant-numeric: tabular-nums; }
   .elements b { display: block; font-size: 18px; }
+  .elements span { font-size: clamp(11px, 3.4vw, 16px); letter-spacing: -0.03em; white-space: nowrap; }
   .elements .lack { border-color: var(--print); background: #fbeef0; color: var(--print); }
+  .why summary { padding: 10px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .why:not([open]) { margin-bottom: -8px; }
+  .why p + p { margin-top: 8px; }
   .games { list-style: none; margin: 0; padding: 0; }
   .games li {
     display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; align-items: center;
@@ -237,6 +241,13 @@
       <strong id="saju-pillars"></strong>
       <ul id="saju-elements" class="elements"></ul>
       <p id="saju-why" class="muted"></p>
+      <details class="why muted">
+        <summary>왜 이 번호인가요?</summary>
+        <p>사주는 태어난 연, 월, 일, 시를 여덟 글자로 나타내고, 글자마다 다섯 기운 중 하나가 있습니다. 위의 숫자는 기운별 글자 수입니다. 시간을 모르면 여섯 글자로 셉니다.</p>
+        <p>사주는 다섯 기운이 고루 있는 것을 좋게 봅니다. 그래서 부족한 기운을 짝이 되는 숫자로 채웁니다.</p>
+        <ul id="element-digits" class="elements"></ul>
+        <p>예로부터 전해 오는 상징이며, 당첨 확률과는 관계가 없습니다.</p>
+      </details>
     </div>
     <ol id="games" class="games"></ol>
     <button type="button" id="share" class="toggle" hidden>사주 결과 공유하기</button>
@@ -304,7 +315,7 @@ const MODES = {
   random: { help: "45개 번호를 모두 같은 확률로 뽑습니다.", value: () => 0 },
   frequent: { help: "지금까지 많이 나온 번호일수록 잘 뽑힙니다. 가장 적게 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => s.count },
   overdue: { help: "오랫동안 안 나온 번호일수록 잘 뽑힙니다. 가장 최근에 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => -s.last },
-  saju: { help: "태어난 날로 사주를 계산해, 부족한 오행에 맞는 번호가 잘 뽑힙니다. 재미로 봐 주세요.", value: (s) => Number(saju.lacking.includes(SAJU.elementOf(s.number))) },
+  saju: { help: "태어난 날로 사주를 계산해, 부족한 기운을 채우는 번호가 잘 뽑힙니다. 재미로 봐 주세요.", value: (s) => Number(saju.lacking.includes(SAJU.elementOf(s.number))) },
 };
 
 const latestRound = DRAWS.length;
@@ -480,21 +491,31 @@ function showBirthError(message) {
   $("birth").setAttribute("aria-invalid", message !== "");
 }
 
-const lackingNames = () => saju.lacking.map((i) => SAJU.ELEMENTS[i]).join(", ");
+const PLAIN_ELEMENTS = ["나무", "불", "흙", "쇠", "물"]; // SAJU.ELEMENTS(목화토금수)와 같은 순서
+const digitsOf = (element) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].filter((n) => SAJU.elementOf(n) === element).join(", ");
+
+// ["나무", "불", "물"] → "나무, 불과 물". 받침이 있으면 "과", 없으면 "와". describe로 이름 뒤에 덧붙일 말을 정한다.
+function joinLacking(describe = () => "") {
+  const words = saju.lacking.map((i) => PLAIN_ELEMENTS[i] + describe(i));
+  if (words.length === 1) return words[0];
+  const before = PLAIN_ELEMENTS[saju.lacking.at(-2)];
+  return words.slice(0, -1).join(", ") + ((before.charCodeAt(before.length - 1) - 0xac00) % 28 ? "과 " : "와 ") + words.at(-1);
+}
+
 const lackingDigits = () => [...Array(10).keys()].filter((n) => saju.lacking.includes(SAJU.elementOf(n))).join(", ");
 const isMissing = () => saju.counts[saju.lacking[0]] === 0; // 부족한 오행이 하나도 없는지, 있지만 가장 적은지
 
 function renderSaju() {
   $("saju-pillars").textContent = saju.pillars.map((p, i) => p + "년월일시"[i]).join(" ");
   $("saju-elements").innerHTML = SAJU.ELEMENTS.map((name, i) =>
-    `<li${saju.lacking.includes(i) ? ' class="lack"' : ""}><span>${name}</span><b>${saju.counts[i]}</b></li>`).join("");
-  $("saju-why").textContent = `${lackingNames()} 기운이 ${isMissing() ? "없어서" : "가장 적어서"} 끝자리가 ${lackingDigits()}인 번호를 더 잘 뽑았습니다. ` +
+    `<li${saju.lacking.includes(i) ? ' class="lack"' : ""}><span>${PLAIN_ELEMENTS[i]}(${name})</span><b>${saju.counts[i]}</b></li>`).join("");
+  $("saju-why").textContent = `부족한 ${joinLacking((i) => `(${digitsOf(i)})`)} 기운을 채우도록, 끝자리가 이 숫자인 번호를 더 잘 뽑았습니다. ` +
     `${latestRound + 1}회 번호이며, 다음 회차에는 바뀝니다.`;
 }
 
 // 여덟 글자와 추천 번호는 넣지 않는다. 둘 다 거꾸로 계산하면 생년월일을 알아낼 수 있다.
 function shareText() {
-  return `내 사주는 ${lackingNames()} 기운이 ${isMissing() ? "없대요" : "가장 적대요"}. ` +
+  return `내 사주는 ${joinLacking()} 기운이 ${isMissing() ? "없대요" : "가장 적대요"}. ` +
     `${latestRound + 1}회 로또는 끝자리 ${lackingDigits()}인 번호를 추천받았어요.\n` +
     `재미로 보는 사주 로또 번호: ${document.querySelector("link[rel=canonical]").href}`;
 }
@@ -645,6 +666,7 @@ if (DRAWS.length === 0) {
       renderStats();
     });
   });
+  $("element-digits").innerHTML = PLAIN_ELEMENTS.map((name, i) => `<li><span>${name}</span><b>${digitsOf(i)}</b></li>`).join("");
   $("stats-help").textContent = `1회부터 ${latestRound.toLocaleString()}회까지 센 횟수입니다. 제목을 누르면 순서가 바뀝니다.`;
 
   showRound(latestRound);
