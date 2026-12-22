@@ -47,5 +47,5 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 await mkdir("_site", { recursive: true });
 await writeFile("_site/index.html", html);
 await writeFile("_site/sitemap.xml", sitemap);
-for (const file of ["lotto-data.js", "hero.webp"]) await copyFile(file, `_site/${file}`);
+for (const file of ["lotto-data.js", "hero.webp", "og.jpg", "icon.png", "apple-touch-icon.png"]) await copyFile(file, `_site/${file}`);
 console.log(`_site 생성 완료: ${round}회까지, 수정일 ${lastmod}`);
