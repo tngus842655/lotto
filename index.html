@@ -54,7 +54,8 @@
   .c4 { background: #67707d; }
   .c5 { background: #2e8540; }
 
-  .latest { margin: 20px 0 28px; }
+  .latest { margin-top: 48px; }
+  .latest > h2 { margin-bottom: 4px; }
   .latest .balls { margin-top: 8px; }
   .plus { color: var(--muted); font-weight: 700; }
   .prize { margin-top: 10px; }
@@ -67,7 +68,7 @@
   .error { margin-top: 8px; color: var(--print); font-size: 14px; }
   .error:empty { display: none; }
 
-  .controls { display: grid; gap: 20px; }
+  .controls { display: grid; gap: 20px; margin-top: 24px; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend, .label { padding: 0; margin-bottom: 8px; font-weight: 700; }
   .stepper { display: flex; align-items: center; gap: 8px; }
@@ -129,19 +130,6 @@
 <body>
 <main>
   <h1>로또 번호 추천</h1>
-  <section class="latest" aria-label="회차별 당첨번호">
-    <p id="latest-title" class="muted" aria-live="polite">당첨번호를 불러오는 중입니다.</p>
-    <div id="latest-balls" class="balls"></div>
-    <p id="latest-prize" class="prize"></p>
-    <p id="latest-tax" class="muted"></p>
-    <form id="round-form" class="rounds" novalidate>
-      <button type="button" id="prev-round">이전</button>
-      <label><input type="number" id="round" inputmode="numeric" min="1" aria-label="볼 회차">회</label>
-      <button type="button" id="next-round">다음</button>
-      <button type="button" id="last-round">최신 회차</button>
-    </form>
-    <p id="round-error" class="error" role="alert"></p>
-  </section>
 
   <form id="form" class="controls">
     <div>
@@ -173,6 +161,21 @@
   </section>
   <p class="note muted">로또는 매회 새로 추첨하므로, 어떤 방식을 골라도 당첨 확률은 같습니다.</p>
 
+  <section class="latest">
+    <h2>회차별 당첨번호</h2>
+    <p id="latest-title" class="muted" aria-live="polite">당첨번호를 불러오는 중입니다.</p>
+    <div id="latest-balls" class="balls"></div>
+    <p id="latest-prize" class="prize"></p>
+    <p id="latest-tax" class="muted"></p>
+    <form id="round-form" class="rounds" novalidate>
+      <button type="button" id="prev-round">이전</button>
+      <label><input type="number" id="round" inputmode="numeric" min="1" aria-label="볼 회차">회</label>
+      <button type="button" id="next-round">다음</button>
+      <button type="button" id="last-round">최신 회차</button>
+    </form>
+    <p id="round-error" class="error" role="alert"></p>
+  </section>
+
   <section class="stats">
     <h2>번호별 출현 횟수</h2>
     <p id="stats-help" class="muted"></p>
@@ -180,7 +183,7 @@
       <thead>
         <tr>
           <th scope="col" data-key="number"><button type="button">번호</button></th>
-          <th scope="col" data-key="count"><button type="button">당첨번호</button></th>
+          <th scope="col" data-key="count"><button type="button">당첨 횟수</button></th>
           <th scope="col" data-key="bonus"><button type="button">보너스</button></th>
           <th scope="col" data-key="last"><button type="button">마지막 당첨</button></th>
         </tr>
