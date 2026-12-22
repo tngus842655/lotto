@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 번호 추천</title>
+<meta name="description" content="1회부터 최신 회차까지의 로또 당첨번호로 번호를 추천하고, 번호별 출현 횟수를 보여줍니다.">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1c2430;
+    --muted: #5b6675;
+    --line: #d9dee5;
+    --page: #edf0f4;
+    --slip: #ffffff;
+    --print: #c2304a;
+    --print-soft: #f3d3d9;
+    --ball: clamp(32px, 10vw, 44px);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.55 Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    word-break: keep-all;
+  }
+  main { max-width: 620px; margin: 0 auto; padding: 32px 16px 56px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.25; letter-spacing: -0.02em; }
+  h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  .balls { display: flex; align-items: center; gap: clamp(4px, 1.4vw, 8px); }
+  .ball {
+    display: grid; place-items: center; flex: none;
+    width: var(--ball); height: var(--ball); border-radius: 50%;
+    color: #fff; font-weight: 700; font-size: calc(var(--ball) * 0.42);
+    font-variant-numeric: tabular-nums;
+  }
+  .ball.small { --ball: 32px; }
+  .c1 { background: #f7b500; color: #3a2a00; }
+  .c2 { background: #2873c4; }
+  .c3 { background: #d63c3c; }
+  .c4 { background: #67707d; }
+  .c5 { background: #2e8540; }
+
+  .latest { margin: 20px 0 28px; }
+  .latest .balls { margin-top: 8px; }
+  .plus { color: var(--muted); font-weight: 700; }
+
+  .controls { display: grid; gap: 20px; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend, .label { padding: 0; margin-bottom: 8px; font-weight: 700; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button {
+    width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--slip); font-size: 22px; line-height: 1;
+  }
+  .stepper button:disabled { color: #aab2bd; cursor: default; }
+  .stepper output { min-width: 72px; text-align: center; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .modes label { position: relative; }
+  .modes input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .modes span {
+    display: grid; place-items: center; height: 100%; min-height: 44px; padding: 8px 6px; text-align: center;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--slip); font-size: 15px; line-height: 1.3;
+  }
+  .modes input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
+  .modes input:focus-visible + span { outline: 3px solid #2f6fd0; outline-offset: 2px; }
+  #mode-help { margin-top: 8px; }
+  #draw {
+    min-height: 54px; border: 0; border-radius: 8px; background: var(--print); color: #fff;
+    font-size: 18px; font-weight: 700;
+  }
+  #draw:hover { background: #a92740; }
+
+  .slip { margin-top: 28px; background: var(--slip); border: 1px solid var(--line); border-top: 6px solid var(--print); }
+  .slip-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+  .slip-head strong { font-variant-numeric: tabular-nums; }
+  #copy { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 15px; }
+  .games { list-style: none; margin: 0; padding: 0; }
+  .games li {
+    display: grid; grid-template-columns: 22px 1fr; gap: 6px 10px; align-items: center;
+    padding: 14px 16px; border-top: 1px solid var(--print-soft);
+  }
+  .games li:nth-child(5n + 1):not(:first-child) { border-top: 2px dashed var(--print); }
+  .letter { color: var(--print); font-weight: 700; font-size: 18px; }
+  .record { grid-column: 2; }
+  .games .ball { animation: pop .28s ease-out both; }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .games .ball { animation: none; } }
+  .note { margin-top: 12px; }
+
+  .stats { margin-top: 48px; }
+  .stats > p { margin: 4px 0 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--slip); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; text-align: right; border-top: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; padding-left: 16px; }
+  th:last-child, td:last-child { padding-right: 16px; }
+  thead th { padding-top: 0; padding-bottom: 0; font-size: 14px; border-top: 0; }
+  thead button { width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-align: inherit; line-height: 1.25; }
+  thead [aria-sort="ascending"] button::after { content: " ▲"; font-size: 10px; color: var(--print); }
+  thead [aria-sort="descending"] button::after { content: " ▼"; font-size: 10px; color: var(--print); }
+  td.count { font-weight: 700; font-size: 17px; }
+  td .ago { display: block; line-height: 1.2; font-size: 13px; }
+
+  footer { margin-top: 32px; display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>로또 번호 추천</h1>
+  <section class="latest" aria-label="최신 당첨번호">
+    <p id="latest-title" class="muted">당첨번호를 불러오는 중입니다.</p>
+    <div id="latest-balls" class="balls"></div>
+  </section>
+
+  <form id="form" class="controls">
+    <div>
+      <div class="label" id="count-label">추천 개수</div>
+      <div class="stepper" role="group" aria-labelledby="count-label">
+        <button type="button" id="minus" aria-label="한 개 줄이기">−</button>
+        <output id="count">5개</output>
+        <button type="button" id="plus" aria-label="한 개 늘리기">+</button>
+      </div>
+    </div>
+    <fieldset>
+      <legend>추천 방식</legend>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="random" checked><span>완전 무작위</span></label>
+        <label><input type="radio" name="mode" value="frequent"><span>많이 나온 번호</span></label>
+        <label><input type="radio" name="mode" value="overdue"><span>오래 안 나온 번호</span></label>
+      </div>
+      <p id="mode-help" class="muted"></p>
+    </fieldset>
+    <button id="draw">번호 추천받기</button>
+  </form>
+
+  <section class="slip" aria-label="추천 번호">
+    <div class="slip-head">
+      <strong id="slip-title"></strong>
+      <button type="button" id="copy">번호 복사</button>
+    </div>
+    <ol id="games" class="games"></ol>
+  </section>
+  <p class="note muted">로또는 매회 새로 추첨하므로, 어떤 방식을 골라도 당첨 확률은 같습니다.</p>
+
+  <section class="stats">
+    <h2>번호별 출현 횟수</h2>
+    <p id="stats-help" class="muted"></p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" data-key="number"><button type="button">번호</button></th>
+          <th scope="col" data-key="count"><button type="button">당첨번호</button></th>
+          <th scope="col" data-key="bonus"><button type="button">보너스</button></th>
+          <th scope="col" data-key="last"><button type="button">마지막 당첨</button></th>
+        </tr>
+      </thead>
+      <tbody id="stats-body"></tbody>
+    </table>
+  </section>
+
+  <footer class="muted">
+    <p>당첨번호 출처: 동행복권. 이 사이트는 동행복권과 관련이 없습니다.</p>
+    <p>19세 미만은 복권을 살 수 없습니다.</p>
+  </footer>
+</main>
+
+<script src="lotto-data.js"></script>
+<script>
+const DRAWS = window.LOTTO_DRAWS ?? [];
+const $ = (id) => document.getElementById(id);
+const MAX_GAMES = 10;
+const MODES = {
+  random: { help: "45개 번호를 모두 같은 확률로 뽑습니다.", value: () => 0 },
+  frequent: { help: "지금까지 많이 나온 번호일수록 잘 뽑힙니다. 가장 적게 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => s.count },
+  overdue: { help: "오랫동안 안 나온 번호일수록 잘 뽑힙니다. 가장 최근에 나온 번호보다 최대 3배까지 차이가 납니다.", value: (s) => -s.last },
+};
+
+const latestRound = DRAWS.length;
+const stats = buildStats(DRAWS);
+const pastWinners = new Set(DRAWS.map(([, , numbers]) => numbers.join()));
+let count = 5;
+let games = [];
+let sort = { key: "number", dir: 1 };
+
+function buildStats(draws) {
+  const result = Array.from({ length: 45 }, (_, i) => ({ number: i + 1, count: 0, bonus: 0, last: 0 }));
+  for (const [round, , numbers, bonus] of draws) {
+    for (const n of numbers) {
+      result[n - 1].count++;
+      result[n - 1].last = round;
+    }
+    result[bonus - 1].bonus++;
+  }
+  return result;
+}
+
+function randomFraction() {
+  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+}
+
+// 방식별 값이 가장 작은 번호는 1, 가장 큰 번호는 3의 가중치를 받는다.
+function weightsFor(mode) {
+  const values = stats.map(MODES[mode].value);
+  const min = Math.min(...values);
+  const range = Math.max(...values) - min;
+  return values.map((v) => (range === 0 ? 1 : 1 + (2 * (v - min)) / range));
+}
+
+function pickSix(baseWeights) {
+  const weights = [...baseWeights];
+  const picked = [];
+  while (picked.length < 6) {
+    let target = randomFraction() * weights.reduce((a, b) => a + b, 0);
+    const index = weights.findIndex((w) => w > 0 && (target -= w) < 0);
+    if (index === -1) continue;
+    picked.push(index + 1);
+    weights[index] = 0;
+  }
+  return picked.sort((a, b) => a - b);
+}
+
+// 과거 1등 조합과, 이번에 이미 추천한 조합은 제외한다.
+function recommend(howMany, mode) {
+  const weights = weightsFor(mode);
+  const result = new Map();
+  while (result.size < howMany) {
+    const numbers = pickSix(weights);
+    const key = numbers.join();
+    if (!pastWinners.has(key)) result.set(key, numbers);
+  }
+  return [...result.values()];
+}
+
+function pastRecord(numbers) {
+  const wins = { 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const [, , winning, bonus] of DRAWS) {
+    const matched = numbers.filter((n) => winning.includes(n)).length;
+    if (matched === 5) wins[numbers.includes(bonus) ? 2 : 3]++;
+    else if (matched === 4) wins[4]++;
+    else if (matched === 3) wins[5]++;
+  }
+  const parts = Object.entries(wins).filter(([, n]) => n > 0).map(([rank, n]) => `${rank}등 ${n}번`);
+  return parts.length ? `지난 회차에 대입하면 ${parts.join(", ")}` : "지난 회차에 대입하면 당첨 없음";
+}
+
+function ball(n, extra = "") {
+  const color = n <= 10 ? 1 : n <= 20 ? 2 : n <= 30 ? 3 : n <= 40 ? 4 : 5;
+  return `<span class="ball c${color} ${extra}">${n}</span>`;
+}
+
+function renderLatest() {
+  const [round, date, numbers, bonus] = DRAWS.at(-1);
+  const [y, m, d] = date.split("-").map(Number);
+  $("latest-title").textContent = `${round}회 당첨번호 (${y}년 ${m}월 ${d}일 추첨)`;
+  $("latest-balls").innerHTML =
+    numbers.map((n) => ball(n, "small")).join("") +
+    `<span class="plus" aria-label="보너스">+</span>` + ball(bonus, "small");
+}
+
+function renderCount() {
+  $("count").textContent = `${count}개`;
+  $("minus").disabled = count === 1;
+  $("plus").disabled = count === MAX_GAMES;
+}
+
+const selectedMode = () => new FormData($("form")).get("mode");
+const letterOf = (i) => "ABCDE"[i % 5];
+
+function renderGames() {
+  games = recommend(count, selectedMode());
+  $("slip-title").textContent = `${games.length}게임, ${(games.length * 1000).toLocaleString()}원`;
+  $("games").innerHTML = games.map((numbers, i) =>
+    `<li><span class="letter">${letterOf(i)}</span>` +
+    `<div class="balls">${numbers.map((n) => ball(n)).join("")}</div>` +
+    `<p class="record muted">${pastRecord(numbers)}</p></li>`).join("");
+  document.querySelectorAll(".games .ball").forEach((el, i) => { el.style.animationDelay = `${(i % 6) * 35}ms`; });
+}
+
+function renderStats() {
+  const rows = [...stats].sort((a, b) => (a[sort.key] - b[sort.key]) * sort.dir || a.number - b.number);
+  $("stats-body").innerHTML = rows.map((s) => {
+    const gap = latestRound - s.last;
+    return `<tr><td>${ball(s.number, "small")}</td><td class="count">${s.count}번</td><td>${s.bonus}번</td>` +
+      `<td>${s.last}회<span class="ago muted">${gap === 0 ? "최신 회차" : `${gap}회 전`}</span></td></tr>`;
+  }).join("");
+  document.querySelectorAll("thead th").forEach((th) => {
+    if (th.dataset.key === sort.key) th.setAttribute("aria-sort", sort.dir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+}
+
+function changeCount(delta) {
+  count = Math.min(MAX_GAMES, Math.max(1, count + delta));
+  renderCount();
+}
+
+function renderModeHelp() {
+  $("mode-help").textContent = MODES[selectedMode()].help;
+}
+
+if (DRAWS.length === 0) {
+  $("latest-title").textContent = "당첨번호 파일(lotto-data.js)을 찾지 못했습니다. update-data.mjs를 실행해 주세요.";
+  $("draw").disabled = true;
+} else {
+  $("minus").addEventListener("click", () => changeCount(-1));
+  $("plus").addEventListener("click", () => changeCount(1));
+  $("form").addEventListener("change", renderModeHelp);
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); renderGames(); });
+  $("copy").addEventListener("click", async () => {
+    const text = games.map((numbers, i) => `${letterOf(i)}  ${numbers.join(", ")}`).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copy").textContent = "복사했습니다";
+    } catch {
+      $("copy").textContent = "복사하지 못했습니다";
+    }
+    setTimeout(() => { $("copy").textContent = "번호 복사"; }, 1600);
+  });
+  document.querySelectorAll("thead th").forEach((th) => {
+    th.querySelector("button").addEventListener("click", () => {
+      const key = th.dataset.key;
+      // 번호는 작은 순, 나머지는 큰 순을 먼저 보여준다.
+      sort = { key, dir: sort.key === key ? -sort.dir : key === "number" ? 1 : -1 };
+      renderStats();
+    });
+  });
+  $("stats-help").textContent = `1회부터 ${latestRound.toLocaleString()}회까지 센 횟수입니다. 제목을 누르면 순서가 바뀝니다.`;
+
+  renderLatest();
+  renderCount();
+  renderModeHelp();
+  renderGames();
+  renderStats();
+}
+</script>
+</body>
+</html>
