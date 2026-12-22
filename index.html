@@ -57,6 +57,15 @@
   .latest { margin: 20px 0 28px; }
   .latest .balls { margin-top: 8px; }
   .plus { color: var(--muted); font-weight: 700; }
+  .prize { margin-top: 10px; }
+  .rounds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .rounds button, .rounds input { height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--slip); }
+  .rounds button { padding: 0 14px; font-size: 15px; }
+  .rounds button:disabled { color: #aab2bd; cursor: default; }
+  .rounds input { width: 76px; margin-right: 6px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; }
+  .rounds input::-webkit-inner-spin-button, .rounds input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+  .error { margin-top: 8px; color: var(--print); font-size: 14px; }
+  .error:empty { display: none; }
 
   .controls { display: grid; gap: 20px; }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -120,9 +129,18 @@
 <body>
 <main>
   <h1>로또 번호 추천</h1>
-  <section class="latest" aria-label="최신 당첨번호">
-    <p id="latest-title" class="muted">당첨번호를 불러오는 중입니다.</p>
+  <section class="latest" aria-label="회차별 당첨번호">
+    <p id="latest-title" class="muted" aria-live="polite">당첨번호를 불러오는 중입니다.</p>
     <div id="latest-balls" class="balls"></div>
+    <p id="latest-prize" class="prize"></p>
+    <p id="latest-tax" class="muted"></p>
+    <form id="round-form" class="rounds" novalidate>
+      <button type="button" id="prev-round">이전</button>
+      <label><input type="number" id="round" inputmode="numeric" min="1" aria-label="볼 회차">회</label>
+      <button type="button" id="next-round">다음</button>
+      <button type="button" id="last-round">최신 회차</button>
+    </form>
+    <p id="round-error" class="error" role="alert"></p>
   </section>
 
   <form id="form" class="controls">
@@ -194,6 +212,7 @@ const pastWinners = new Set(DRAWS.map(([, , numbers]) => numbers.join()));
 let count = 5;
 let games = [];
 let sort = { key: "number", dir: 1 };
+let shownRound = latestRound;
 
 function buildStats(draws) {
   const result = Array.from({ length: 45 }, (_, i) => ({ number: i + 1, count: 0, bonus: 0, last: 0 }));
@@ -261,13 +280,45 @@ function ball(n, extra = "") {
   return `<span class="ball c${color} ${extra}">${n}</span>`;
 }
 
-function renderLatest() {
-  const [round, date, numbers, bonus] = DRAWS.at(-1);
+function showRound(target) {
+  if (!Number.isInteger(target) || target < 1 || target > latestRound) {
+    $("round-error").textContent = `1회부터 ${latestRound}회까지 볼 수 있습니다.`;
+    return;
+  }
+  shownRound = target;
+  $("round-error").textContent = "";
+  $("round").value = target;
+  $("prev-round").disabled = target === 1;
+  $("next-round").disabled = target === latestRound;
+  $("last-round").hidden = target === latestRound;
+
+  const [round, date, numbers, bonus, winners, prize] = DRAWS[target - 1];
   const [y, m, d] = date.split("-").map(Number);
   $("latest-title").textContent = `${round}회 당첨번호 (${y}년 ${m}월 ${d}일 추첨)`;
   $("latest-balls").innerHTML =
     numbers.map((n) => ball(n, "small")).join("") +
     `<span class="plus" aria-label="보너스">+</span>` + ball(bonus, "small");
+  $("latest-prize").textContent = prizeText(winners, prize);
+  $("latest-tax").textContent = winners ? `현재 세율로 계산한 세후 금액 (세전 ${formatWon(prize)})` : "";
+}
+
+// 2038660849 → "20억 3,866만 원"
+function formatWon(won) {
+  const eok = Math.floor(won / 1e8);
+  const man = Math.floor((won % 1e8) / 1e4);
+  return [eok && `${eok.toLocaleString()}억`, man && `${man.toLocaleString()}만`].filter(Boolean).join(" ") + " 원";
+}
+
+// 3억 원까지 22%, 넘는 금액에 33% (소득세와 지방소득세를 합한 현재 세율)
+function afterTax(prize) {
+  const over = Math.max(0, prize - 3e8);
+  return prize - Math.floor(((prize - over) * 22 + over * 33) / 100);
+}
+
+function prizeText(winners, prize) {
+  if (winners == null) return "1등 당첨 결과를 집계하고 있습니다.";
+  if (winners === 0) return "1등 당첨자 없음";
+  return `1등 ${winners}명, 1인당 약 ${formatWon(afterTax(prize))}`;
 }
 
 function renderCount() {
@@ -315,6 +366,12 @@ if (DRAWS.length === 0) {
   $("latest-title").textContent = "당첨번호 파일(lotto-data.js)을 찾지 못했습니다. update-data.mjs를 실행해 주세요.";
   $("draw").disabled = true;
 } else {
+  $("prev-round").addEventListener("click", () => showRound(shownRound - 1));
+  $("next-round").addEventListener("click", () => showRound(shownRound + 1));
+  $("last-round").addEventListener("click", () => showRound(latestRound));
+  $("round").addEventListener("focus", (e) => e.target.select());
+  $("round").addEventListener("change", (e) => showRound(e.target.valueAsNumber));
+  $("round-form").addEventListener("submit", (e) => { e.preventDefault(); showRound($("round").valueAsNumber); });
   $("minus").addEventListener("click", () => changeCount(-1));
   $("plus").addEventListener("click", () => changeCount(1));
   $("form").addEventListener("change", renderModeHelp);
@@ -339,7 +396,7 @@ if (DRAWS.length === 0) {
   });
   $("stats-help").textContent = `1회부터 ${latestRound.toLocaleString()}회까지 센 횟수입니다. 제목을 누르면 순서가 바뀝니다.`;
 
-  renderLatest();
+  showRound(latestRound);
   renderCount();
   renderModeHelp();
   renderGames();

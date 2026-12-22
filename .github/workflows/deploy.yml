@@ -31,13 +31,13 @@ jobs:
         run: |
           node update-data.mjs
           if git diff --quiet -- lotto-data.js; then
-            echo "새 회차가 없습니다."
+            echo "바뀐 내용이 없습니다."
             exit 0
           fi
           round=$(grep -c '^  \[' lotto-data.js)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "${round}회 당첨번호 추가" -- lotto-data.js
+          git commit -m "${round}회까지 당첨 결과 갱신" -- lotto-data.js
           git push
 
       - name: 공개할 파일 모으기
