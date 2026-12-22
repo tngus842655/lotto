@@ -77,6 +77,7 @@
   .c3 { background: #d63c3c; }
   .c4 { background: #67707d; }
   .c5 { background: #2e8540; }
+  .miss { background: #e6eaef; color: var(--muted); font-weight: 400; }
 
   .latest { margin-top: 48px; }
   .card { margin-top: 12px; padding: 16px; background: var(--slip); border: 1px solid var(--line); }
@@ -153,11 +154,17 @@
   .show-record .record { display: block; }
   .toggle { display: block; width: 100%; min-height: 48px; border: 1px solid var(--line); background: var(--slip); font-size: 15px; }
   .slip .toggle { border-width: 1px 0 0; border-color: var(--print-soft); color: var(--muted); }
+  .slip #share { color: var(--print); font-weight: 700; }
   .stats .toggle { border-top: 0; font-weight: 700; }
   .games .ball { animation: pop .28s ease-out both; }
   @keyframes pop { from { transform: scale(.5); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .games .ball { animation: none; } }
   .note { margin-top: 12px; }
+  .sub { display: block; width: 100%; min-height: 44px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--slip); font-size: 15px; }
+  .last ol { list-style: none; margin: 12px 0 0; padding: 0; }
+  .last li { display: grid; grid-template-columns: 22px 1fr; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .last li p { grid-column: 2; }
+  .last b { color: var(--print); }
 
   .stats { margin-top: 48px; }
   .stats > p { margin: 4px 0 14px; }
@@ -232,7 +239,17 @@
       <p id="saju-why" class="muted"></p>
     </div>
     <ol id="games" class="games"></ol>
-    <button type="button" id="toggle-record" class="toggle" aria-controls="games" aria-expanded="false">지난 회차 성적 보기</button>
+    <button type="button" id="share" class="toggle" hidden>사주 결과 공유하기</button>
+    <button type="button" id="toggle-record" class="toggle" aria-controls="games" aria-expanded="false">역대 회차 성적 보기</button>
+  </section>
+  <section id="last-result" class="card last" hidden>
+    <strong id="last-title"></strong>
+    <p id="last-summary"></p>
+    <div id="last-detail" hidden>
+      <ol id="last-games"></ol>
+      <p id="last-note" class="muted"></p>
+    </div>
+    <button type="button" id="toggle-last" class="sub" aria-controls="last-detail" aria-expanded="false">맞은 번호 보기</button>
   </section>
   <p class="note muted">로또는 매회 새로 추첨하므로, 어떤 방식을 골라도 당첨 확률은 같습니다.</p>
 
@@ -292,7 +309,7 @@ const MODES = {
 
 const latestRound = DRAWS.length;
 const stats = buildStats(DRAWS);
-const pastWinners = new Set(DRAWS.map(([, , numbers]) => numbers.join()));
+const pastWinners = winnersBefore(latestRound + 1);
 let count = 5;
 let games = [];
 let saju = null;
@@ -309,6 +326,11 @@ function buildStats(draws) {
     result[bonus - 1].bonus++;
   }
   return result;
+}
+
+// 그 회차를 추첨하기 전까지 나온 1등 조합
+function winnersBefore(round) {
+  return new Set(DRAWS.slice(0, round - 1).map(([, , numbers]) => numbers.join()));
 }
 
 function randomFraction() {
@@ -349,27 +371,38 @@ function pickSix(baseWeights, fraction) {
 }
 
 // 과거 1등 조합과, 이번에 이미 추천한 조합은 제외한다.
-function recommend(howMany, mode, fraction = randomFraction) {
+function recommend(howMany, mode, fraction = randomFraction, winners = pastWinners) {
   const weights = weightsFor(mode);
   const result = new Map();
   while (result.size < howMany) {
     const numbers = pickSix(weights, fraction);
     const key = numbers.join();
-    if (!pastWinners.has(key)) result.set(key, numbers);
+    if (!winners.has(key)) result.set(key, numbers);
   }
   return [...result.values()];
 }
 
+// 같은 생년월일시는 한 회차 동안 같은 번호를 받고, 추첨 뒤에는 여기서 다시 계산해 결과를 보여준다.
+// 그래서 뽑는 방법을 바꾸면 이미 추천한 번호의 결과가 달라진다. 바꾸려면 새 회차가 시작될 때 바꾼다.
+function recommendSaju({ days, hour }, round) {
+  return recommend(count, "saju", seededFraction(`${days}/${hour}/${round}`), winnersBefore(round));
+}
+
+const matchCount = (numbers, winning) => numbers.filter((n) => winning.includes(n)).length;
+
+// 당첨 등수. 당첨이 아니면 0
+function rankOf(numbers, [, , winning, bonus]) {
+  const matched = matchCount(numbers, winning);
+  if (matched === 5) return numbers.includes(bonus) ? 2 : 3;
+  return { 6: 1, 4: 4, 3: 5 }[matched] ?? 0;
+}
+
+// 등수 목록 → [[4, 1], [5, 3]] (4등 한 번, 5등 세 번)
+const countRanks = (ranks) => [1, 2, 3, 4, 5].map((r) => [r, ranks.filter((x) => x === r).length]).filter(([, n]) => n > 0);
+
 function pastRecord(numbers) {
-  const wins = { 2: 0, 3: 0, 4: 0, 5: 0 };
-  for (const [, , winning, bonus] of DRAWS) {
-    const matched = numbers.filter((n) => winning.includes(n)).length;
-    if (matched === 5) wins[numbers.includes(bonus) ? 2 : 3]++;
-    else if (matched === 4) wins[4]++;
-    else if (matched === 3) wins[5]++;
-  }
-  const parts = Object.entries(wins).filter(([, n]) => n > 0).map(([rank, n]) => `${rank}등 ${n}번`);
-  return parts.length ? `지난 회차에 대입하면 ${parts.join(", ")}` : "지난 회차에 대입하면 당첨 없음";
+  const wins = countRanks(DRAWS.map((draw) => rankOf(numbers, draw)));
+  return `역대 회차에 대입하면 ${wins.length ? wins.map(([rank, n]) => `${rank}등 ${n}번`).join(", ") : "당첨 없음"}`;
 }
 
 function ball(n, extra = "") {
@@ -447,19 +480,43 @@ function showBirthError(message) {
   $("birth").setAttribute("aria-invalid", message !== "");
 }
 
+const lackingNames = () => saju.lacking.map((i) => SAJU.ELEMENTS[i]).join(", ");
+const lackingDigits = () => [...Array(10).keys()].filter((n) => saju.lacking.includes(SAJU.elementOf(n))).join(", ");
+const isMissing = () => saju.counts[saju.lacking[0]] === 0; // 부족한 오행이 하나도 없는지, 있지만 가장 적은지
+
 function renderSaju() {
-  const names = saju.lacking.map((i) => SAJU.ELEMENTS[i]).join(", ");
-  const digits = [...Array(10).keys()].filter((n) => saju.lacking.includes(SAJU.elementOf(n))).join(", ");
   $("saju-pillars").textContent = saju.pillars.map((p, i) => p + "년월일시"[i]).join(" ");
   $("saju-elements").innerHTML = SAJU.ELEMENTS.map((name, i) =>
     `<li${saju.lacking.includes(i) ? ' class="lack"' : ""}><span>${name}</span><b>${saju.counts[i]}</b></li>`).join("");
-  $("saju-why").textContent = `${names} 기운이 ${saju.counts[saju.lacking[0]] === 0 ? "없어서" : "가장 적어서"} 끝자리가 ${digits}인 번호를 더 잘 뽑았습니다. ` +
+  $("saju-why").textContent = `${lackingNames()} 기운이 ${isMissing() ? "없어서" : "가장 적어서"} 끝자리가 ${lackingDigits()}인 번호를 더 잘 뽑았습니다. ` +
     `${latestRound + 1}회 번호이며, 다음 회차에는 바뀝니다.`;
+}
+
+// 여덟 글자와 추천 번호는 넣지 않는다. 둘 다 거꾸로 계산하면 생년월일을 알아낼 수 있다.
+function shareText() {
+  return `내 사주는 ${lackingNames()} 기운이 ${isMissing() ? "없대요" : "가장 적대요"}. ` +
+    `${latestRound + 1}회 로또는 끝자리 ${lackingDigits()}인 번호를 추천받았어요.\n` +
+    `재미로 보는 사주 로또 번호: ${document.querySelector("link[rel=canonical]").href}`;
+}
+
+function renderLastResult(birth) {
+  const draw = DRAWS[latestRound - 1];
+  const rows = recommendSaju(birth, latestRound).map((numbers) => ({ numbers, matched: matchCount(numbers, draw[2]), rank: rankOf(numbers, draw) }));
+  const wins = countRanks(rows.map((r) => r.rank));
+  const best = Math.max(...rows.map((r) => r.matched));
+  $("last-title").textContent = `지난 ${latestRound}회 내 사주 번호 결과`;
+  $("last-summary").textContent = wins.length
+    ? `${rows.length}게임 중 ${wins.map(([rank, n]) => `${rank}등 ${n}게임`).join(", ")}이 나왔습니다.`
+    : best ? `당첨된 게임은 없습니다. 가장 많이 맞은 게임은 ${best}개 일치입니다.` : "맞은 번호가 하나도 없습니다.";
+  $("last-note").textContent = `같은 생년월일과 시간으로 ${latestRound}회에 추천받았다면 나온 번호입니다.`;
+  $("last-games").innerHTML = rows.map(({ numbers, matched, rank }, i) =>
+    `<li><span class="letter">${letterOf(i)}</span>` +
+    `<div class="balls">${numbers.map((n) => ball(n, draw[2].includes(n) ? "small" : "small miss")).join("")}</div>` +
+    `<p class="muted">${matched}개${rank === 2 ? "와 보너스" : ""} 일치${rank ? `, <b>${rank}등</b>` : ""}</p></li>`).join("");
 }
 
 function renderGames() {
   const mode = selectedMode();
-  let fraction;
   if (mode === "saju") {
     const birth = readBirth();
     showBirthError(birth.error ?? "");
@@ -468,12 +525,14 @@ function renderGames() {
       return;
     }
     saju = SAJU.analyze(birth.days, birth.hour);
-    fraction = seededFraction(`${birth.days}/${birth.hour}/${latestRound + 1}`); // 같은 사람은 한 회차 동안 같은 번호
+    games = recommendSaju(birth, latestRound + 1);
     renderSaju();
+    renderLastResult(birth);
+  } else {
+    games = recommend(count, mode);
   }
-  $("saju-result").hidden = mode !== "saju";
+  $("saju-result").hidden = $("share").hidden = $("last-result").hidden = mode !== "saju";
   $("slip").hidden = false;
-  games = recommend(count, mode, fraction);
   $("slip-title").textContent = `${games.length}게임, ${(games.length * 1000).toLocaleString()}원`;
   $("games").innerHTML = games.map((numbers, i) =>
     `<li><span class="letter">${letterOf(i)}</span>` +
@@ -546,10 +605,32 @@ if (DRAWS.length === 0) {
     }
     setTimeout(() => { $("copy").textContent = "번호 복사"; }, 1600);
   });
+  $("share").addEventListener("click", async () => {
+    const text = shareText();
+    let message = "";
+    try {
+      // 휴대폰은 앱을 고르는 창을 띄우고, PC는 붙여 넣을 수 있게 복사한다.
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        message = "복사했습니다. 붙여 넣어 보내세요";
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") message = "공유하지 못했습니다"; // AbortError는 사용자가 창을 닫은 경우
+    }
+    if (!message) return;
+    $("share").textContent = message;
+    setTimeout(() => { $("share").textContent = "사주 결과 공유하기"; }, 2000);
+  });
   $("toggle-record").addEventListener("click", () => {
     const shown = $("games").classList.toggle("show-record");
     $("toggle-record").setAttribute("aria-expanded", shown);
-    $("toggle-record").textContent = shown ? "지난 회차 성적 숨기기" : "지난 회차 성적 보기";
+    $("toggle-record").textContent = shown ? "역대 회차 성적 숨기기" : "역대 회차 성적 보기";
+  });
+  $("toggle-last").addEventListener("click", () => {
+    const shown = !($("last-detail").hidden = !$("last-detail").hidden);
+    $("toggle-last").setAttribute("aria-expanded", shown);
+    $("toggle-last").textContent = shown ? "맞은 번호 숨기기" : "맞은 번호 보기";
   });
   $("toggle-stats").addEventListener("click", () => {
     const all = $("stats-table").classList.contains("short");
